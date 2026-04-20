@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { copyFileSync, existsSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
+import { resolve } from 'node:path'
 
 const cfAsyncModuleScriptPlugin = () => ({
   name: 'cfasync-module-script',
@@ -12,9 +14,22 @@ const cfAsyncModuleScriptPlugin = () => ({
   },
 })
 
+const adminSpaEntryCompatPlugin = () => ({
+  name: 'admin-spa-entry-compat',
+  closeBundle() {
+    const outDir = fileURLToPath(new URL('./dist', import.meta.url))
+    const source = resolve(outDir, 'index.html')
+    const target = resolve(outDir, '__admin_spa__.html')
+    if (existsSync(source)) {
+      copyFileSync(source, target)
+    }
+  },
+})
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), cfAsyncModuleScriptPlugin()],
+  base: '/admin/',
+  plugins: [vue(), cfAsyncModuleScriptPlugin(), adminSpaEntryCompatPlugin()],
   server: {
     host: '0.0.0.0',
     port: 5174,

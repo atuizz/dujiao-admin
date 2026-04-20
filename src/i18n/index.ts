@@ -2343,10 +2343,12 @@ const messages = {
         template: {
           title: '前台模板配置',
           subtitle: '选择前台商城的页面展示模板，切换后立即生效',
-          cardMode: '卡片模式',
-          cardModeDesc: '默认模板，以卡片网格展示商品，适合图片展示型商品',
-          listMode: '列表模式',
-          listModeDesc: '以列表形式紧凑展示商品，适合商品数量较多的场景',
+        cardMode: '卡片模式',
+        cardModeDesc: '默认模板，以卡片网格展示商品，适合图片展示型商品',
+        listMode: '列表模式',
+        listModeDesc: '以列表形式紧凑展示商品，适合商品数量较多的场景',
+        tokyoMode: 'Tokyo 模式',
+        tokyoModeDesc: '参考经典卡网站布局，左侧分类、右侧表格式商品目录，更适合快速下单',
         },
         brand: {
           title: '品牌展示配置',
@@ -2378,6 +2380,12 @@ const messages = {
           maxRefundDays: '订单最大可退款时间（天）',
           maxRefundDaysPlaceholder: '输入最大可退款天数（0 表示不限制）',
           maxRefundDaysTip: '超过该时间后，订单详情不再显示退款卡片；设置为 0 则不限制',
+          guestOrderLookupMode: '游客查单方式',
+          guestOrderLookupModeTip: '控制 GuestOrders 页面是仅支持订单号查询，还是允许通过邮箱账号查询订单列表',
+          guestOrderLookupModeOptions: {
+            emailOrOrderNo: '订单号或邮箱账号',
+            orderNo: '仅订单号',
+          },
         },
         seo: {
           title: 'SEO 配置',
@@ -5503,10 +5511,12 @@ const messages = {
         template: {
           title: '前台模板配置',
           subtitle: '選擇前台商城的頁面展示模板，切換後立即生效',
-          cardMode: '卡片模式',
-          cardModeDesc: '預設模板，以卡片網格展示商品，適合圖片展示型商品',
-          listMode: '列表模式',
-          listModeDesc: '以列表形式緊湊展示商品，適合商品數量較多的場景',
+        cardMode: '卡片模式',
+        cardModeDesc: '預設模板，以卡片網格展示商品，適合圖片展示型商品',
+        listMode: '列表模式',
+        listModeDesc: '以列表形式緊湊展示商品，適合商品數量較多的場景',
+        tokyoMode: 'Tokyo 模式',
+        tokyoModeDesc: '參考經典卡網站佈局，左側分類、右側表格式商品目錄，更適合快速下單',
         },
         brand: {
           title: '品牌展示配置',
@@ -5538,6 +5548,12 @@ const messages = {
           maxRefundDays: '訂單最大可退款時間（天）',
           maxRefundDaysPlaceholder: '輸入最大可退款天數（0 表示不限制）',
           maxRefundDaysTip: '超過該時間後，訂單詳情將不再顯示退款卡片；設為 0 則不限制',
+          guestOrderLookupMode: '遊客查單方式',
+          guestOrderLookupModeTip: '控制 GuestOrders 頁面是僅支援訂單號查詢，還是允許透過信箱帳號查詢訂單列表',
+          guestOrderLookupModeOptions: {
+            emailOrOrderNo: '訂單號或信箱帳號',
+            orderNo: '僅訂單號',
+          },
         },
         seo: {
           title: 'SEO 配置',
@@ -8663,10 +8679,12 @@ const messages = {
         template: {
           title: 'Storefront Template',
           subtitle: 'Choose the storefront display template, changes take effect immediately',
-          cardMode: 'Card Mode',
-          cardModeDesc: 'Default template, displays products in a card grid, ideal for image-rich products',
-          listMode: 'List Mode',
-          listModeDesc: 'Displays products in a compact list, ideal for stores with many products',
+        cardMode: 'Card Mode',
+        cardModeDesc: 'Default template, displays products in a card grid, ideal for image-rich products',
+        listMode: 'List Mode',
+        listModeDesc: 'Displays products in a compact list, ideal for stores with many products',
+        tokyoMode: 'Tokyo Mode',
+        tokyoModeDesc: 'Reference faka layout with sidebar categories and a table-like catalog for fast ordering',
         },
         brand: {
           title: 'Brand Display',
@@ -8698,6 +8716,12 @@ const messages = {
           maxRefundDays: 'Maximum Refundable Time (Days)',
           maxRefundDaysPlaceholder: 'Enter max refundable days (0 means unlimited)',
           maxRefundDaysTip: 'Refund card will be hidden after this period; set to 0 for unlimited',
+          guestOrderLookupMode: 'Guest Lookup Mode',
+          guestOrderLookupModeTip: 'Control whether the GuestOrders page supports order number only, or order number and email lookup',
+          guestOrderLookupModeOptions: {
+            emailOrOrderNo: 'Order number or email',
+            orderNo: 'Order number only',
+          },
         },
         seo: {
           title: 'SEO Settings',

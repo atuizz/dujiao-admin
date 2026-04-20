@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
+import type { AdminPost } from '@/api/types'
 import RichEditor from '@/components/RichEditor.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,16 +37,34 @@ const registrationForm = reactive({
   email_verification_enabled: true,
 })
 const orderPaymentExpireMinutes = ref(15)
+type GuestOrderLookupMode = 'order_no' | 'email_or_order_no'
 type FooterLinkItem = {
   name: string
   url: string
+}
+type NoticePopupConfig = {
+  enabled: boolean
+  post_slug: string
+  show_once: boolean
+  dismiss_hours: number
 }
 const createFooterLinkItem = (): FooterLinkItem => ({
   name: '',
   url: '',
 })
+const createNoticePopupConfig = (): NoticePopupConfig => ({
+  enabled: false,
+  post_slug: '',
+  show_once: true,
+  dismiss_hours: 24,
+})
+const normalizeGuestOrderLookupMode = (raw: unknown): GuestOrderLookupMode => {
+  return raw === 'order_no' ? 'order_no' : 'email_or_order_no'
+}
+const guestOrderLookupMode = ref<GuestOrderLookupMode>('email_or_order_no')
 const currentLang = ref<SupportedLanguage>('zh-CN')
 const currentTab = ref('basic')
+const noticeOptions = ref<AdminPost[]>([])
 
 const languages = computed(() => [
   { code: 'zh-CN' as SupportedLanguage, name: t('admin.common.lang.zhCN') },
@@ -140,6 +159,19 @@ const normalizeFooterLinks = (raw: unknown): FooterLinkItem[] => {
     .slice(0, footerLinksMaxCount)
 }
 
+const normalizeNoticePopup = (raw: unknown): NoticePopupConfig => {
+  const defaults = createNoticePopupConfig()
+  if (!raw || typeof raw !== 'object') return defaults
+  const value = raw as Record<string, unknown>
+  const dismissHours = clampNumber(value.dismiss_hours, 1, 720, defaults.dismiss_hours)
+  return {
+    enabled: value.enabled === true,
+    post_slug: typeof value.post_slug === 'string' ? value.post_slug : '',
+    show_once: value.show_once !== false,
+    dismiss_hours: dismissHours,
+  }
+}
+
 const normalizeLocalizedField = (raw: unknown): Record<SupportedLanguage, string> => {
   const normalized = createLocalizedField()
   if (!raw || typeof raw !== 'object') {
@@ -195,7 +227,8 @@ const form = reactive({
   },
   scripts: [] as SiteScriptItem[],
   footer_links: [] as FooterLinkItem[],
-  template_mode: 'card' as 'card' | 'list',
+  template_mode: 'card' as 'card' | 'list' | 'tokyo',
+  notice_popup: createNoticePopupConfig(),
 })
 
 const smtpData = reactive({
@@ -396,16 +429,19 @@ const fetchSettings = async () => {
       form.footer_links.splice(0, form.footer_links.length, ...footerLinks)
 
       const rawTemplateMode = String(data.template_mode || 'card').trim()
-      form.template_mode = rawTemplateMode === 'list' ? 'list' : 'card'
+      form.template_mode = rawTemplateMode === 'list' || rawTemplateMode === 'tokyo' ? rawTemplateMode : 'card'
+      Object.assign(form.notice_popup, normalizeNoticePopup(data.notice_popup))
     }
 
     if (orderRes.data && orderRes.data.data) {
       const orderData = orderRes.data.data as Record<string, unknown>
       form.order_max_refund_days = clampNumber(orderData.max_refund_days, 0, 3650, 30)
       orderPaymentExpireMinutes.value = clampNumber(orderData.payment_expire_minutes, 1, 10080, 15)
+      guestOrderLookupMode.value = normalizeGuestOrderLookupMode(orderData.guest_order_lookup_mode)
     } else {
       form.order_max_refund_days = 30
       orderPaymentExpireMinutes.value = 15
+      guestOrderLookupMode.value = 'email_or_order_no'
     }
 
     if (smtpRes.data && smtpRes.data.data) {
@@ -518,6 +554,16 @@ const fetchSettings = async () => {
   }
 }
 
+const fetchNoticeOptions = async () => {
+  const response = await adminAPI.getPosts({
+    page: 1,
+    page_size: 100,
+    type: 'notice',
+  })
+  const items = Array.isArray(response.data?.data) ? response.data.data : []
+  noticeOptions.value = items.filter((item: AdminPost) => item?.is_published)
+}
+
 const saveRegistrationSettings = async () => {
   await adminAPI.updateSettings({
     key: 'registration_config',
@@ -541,6 +587,12 @@ const saveSiteSettings = async () => {
       scripts: form.scripts,
       footer_links: form.footer_links,
       template_mode: form.template_mode,
+      notice_popup: {
+        enabled: form.notice_popup.enabled,
+        post_slug: form.notice_popup.post_slug,
+        show_once: form.notice_popup.show_once,
+        dismiss_hours: clampNumber(form.notice_popup.dismiss_hours, 1, 720, 24),
+      },
     },
   }
   await adminAPI.updateSettings(payload)
@@ -549,13 +601,16 @@ const saveSiteSettings = async () => {
 const saveOrderSettings = async () => {
   const normalizedMaxRefundDays = clampNumber(form.order_max_refund_days, 0, 3650, 30)
   const normalizedPaymentExpireMinutes = clampNumber(orderPaymentExpireMinutes.value, 1, 10080, 15)
+  const normalizedGuestOrderLookupMode = normalizeGuestOrderLookupMode(guestOrderLookupMode.value)
   form.order_max_refund_days = normalizedMaxRefundDays
   orderPaymentExpireMinutes.value = normalizedPaymentExpireMinutes
+  guestOrderLookupMode.value = normalizedGuestOrderLookupMode
   await adminAPI.updateSettings({
     key: 'order_config',
     value: {
       payment_expire_minutes: normalizedPaymentExpireMinutes,
       max_refund_days: normalizedMaxRefundDays,
+      guest_order_lookup_mode: normalizedGuestOrderLookupMode,
     },
   })
 }
@@ -681,7 +736,7 @@ const saveSettings = async () => {
 }
 
 onMounted(() => {
-  fetchSettings()
+  void Promise.all([fetchSettings(), fetchNoticeOptions()])
 })
 </script>
 
@@ -774,6 +829,18 @@ onMounted(() => {
               :placeholder="t('admin.settings.order.maxRefundDaysPlaceholder')"
             />
             <p class="text-xs text-muted-foreground">{{ t('admin.settings.order.maxRefundDaysTip') }}</p>
+          </div>
+          <div class="space-y-2 md:col-span-2">
+            <label class="text-xs font-medium text-muted-foreground">{{ t('admin.settings.order.guestOrderLookupMode') }}</label>
+            <select v-model="guestOrderLookupMode" class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+              <option value="email_or_order_no">
+                {{ t('admin.settings.order.guestOrderLookupModeOptions.emailOrOrderNo') }}
+              </option>
+              <option value="order_no">
+                {{ t('admin.settings.order.guestOrderLookupModeOptions.orderNo') }}
+              </option>
+            </select>
+            <p class="text-xs text-muted-foreground">{{ t('admin.settings.order.guestOrderLookupModeTip') }}</p>
           </div>
         </div>
       </div>
@@ -947,7 +1014,7 @@ onMounted(() => {
           </div>
         </div>
         <div class="px-6 py-6 space-y-6">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             <!-- Card Mode -->
             <label
               class="relative flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 p-6 transition-all"
@@ -1001,6 +1068,70 @@ onMounted(() => {
                 </svg>
               </div>
             </label>
+
+            <!-- Tokyo Mode -->
+            <label
+              class="relative flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 p-6 transition-all"
+              :class="form.template_mode === 'tokyo'
+                ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                : 'border-border hover:border-muted-foreground/30'"
+            >
+              <input type="radio" v-model="form.template_mode" value="tokyo" class="sr-only" />
+              <div class="flex h-16 w-16 items-center justify-center rounded-xl" :class="form.template_mode === 'tokyo' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'">
+                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 6v12" />
+                </svg>
+              </div>
+              <div class="text-center">
+                <div class="font-semibold" :class="form.template_mode === 'tokyo' ? 'text-primary' : ''">{{ t('admin.settings.template.tokyoMode') }}</div>
+                <div class="mt-1 text-xs text-muted-foreground">{{ t('admin.settings.template.tokyoModeDesc') }}</div>
+              </div>
+              <div v-if="form.template_mode === 'tokyo'" class="absolute right-3 top-3">
+                <svg class="h-5 w-5 text-primary" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                </svg>
+              </div>
+            </label>
+          </div>
+
+          <div class="rounded-xl border border-border">
+            <div class="border-b border-border bg-muted/30 px-4 py-3">
+              <h3 class="text-sm font-semibold">首页公告弹窗</h3>
+              <p class="mt-1 text-xs text-muted-foreground">复用已发布公告内容作为 Tokyo 首页弹窗来源，同一时间只能选中一条。</p>
+            </div>
+            <div class="space-y-4 p-4">
+              <label class="flex items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-3 text-sm">
+                <input v-model="form.notice_popup.enabled" type="checkbox" class="h-4 w-4 accent-primary" />
+                <span class="font-medium">启用首页公告弹窗</span>
+              </label>
+
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div class="space-y-2 md:col-span-2">
+                  <label class="text-xs font-medium text-muted-foreground">弹窗公告来源</label>
+                  <select
+                    v-model="form.notice_popup.post_slug"
+                    class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <option value="">不选择</option>
+                    <option v-for="notice in noticeOptions" :key="notice.id" :value="notice.slug">
+                      {{ notice.title?.['zh-CN'] || notice.title?.['en-US'] || notice.slug }}
+                    </option>
+                  </select>
+                  <p class="text-xs text-muted-foreground">更换选择后，首页弹窗来源会立即切换成新公告。</p>
+                </div>
+
+                <label class="flex items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-3 text-sm">
+                  <input v-model="form.notice_popup.show_once" type="checkbox" class="h-4 w-4 accent-primary" />
+                  <span class="font-medium">仅首次访问弹出</span>
+                </label>
+
+                <div class="space-y-2">
+                  <label class="text-xs font-medium text-muted-foreground">关闭后再次弹出间隔（小时）</label>
+                  <Input v-model.number="form.notice_popup.dismiss_hours" type="number" min="1" max="720" />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
